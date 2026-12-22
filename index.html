@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex, nofollow">
+<title>메모 우주</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+  #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; background: #000; color: #c9d3e6; font: 16px system-ui, sans-serif; text-align: center; padding: 24px; }
+  #track { width: min(260px, 60vw); height: 3px; background: #1d2433; border-radius: 2px; overflow: hidden; }
+  #bar { width: 0; height: 100%; background: #8db8ff; }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="loading"><div id="message" role="status">우주를 불러오는 중</div><div id="track"><div id="bar"></div></div></div>
+<script>
+  const canvas = document.getElementById("unity-canvas");
+  const loading = document.getElementById("loading");
+  const message = document.getElementById("message");
+  const fail = text => { loading.style.display = "grid"; document.getElementById("track").style.display = "none"; message.textContent = text; };
+
+  // Phones decode ASTC textures, desktop GPUs decode DXT. Each gets its own data file.
+  const probe = document.createElement("canvas").getContext("webgl2");
+  if (!probe) fail("이 브라우저는 WebGL 2를 지원하지 않습니다. 최신 Chrome, Edge 또는 Safari로 열어 주세요.");
+  else {
+    const astc = probe.getExtension("WEBGL_compressed_texture_astc") && !probe.getExtension("WEBGL_compressed_texture_s3tc");
+    probe.getExtension("WEBGL_lose_context")?.loseContext();
+    const phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+    const dataFile = "Build/Web.data.unityweb";
+    const config = {
+      dataUrl: astc ? dataFile.replace("Build/", "Build/astc-") : dataFile,
+      frameworkUrl: "Build/Web.framework.js.unityweb",
+      codeUrl: "Build/Web.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "DefaultCompany",
+      productName: "메모 우주",
+      productVersion: "0.1.0",
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2),
+      showBanner: (text, type) => { if (type === "error") fail(text); else console.warn(text); }
+    };
+    const script = document.createElement("script");
+    script.src = "Build/Web.loader.js";
+    script.onerror = () => fail("파일을 불러오지 못했습니다. 웹 서버 주소로 열었는지 확인해 주세요.");
+    script.onload = () => createUnityInstance(canvas, config, p => { document.getElementById("bar").style.width = 100 * p + "%"; })
+      .then(() => { loading.style.display = "none"; })
+      .catch(error => fail("실행하지 못했습니다: " + error));
+    document.body.appendChild(script);
+  }
+</script>
+</body>
+</html>
